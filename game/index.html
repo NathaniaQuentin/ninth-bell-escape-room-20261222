@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Ninth Bell — an escape room</title>
+<style>
+  :root{
+    --ink:#f3e9d2; --dim:#c9b995; --gold:#e8b64c; --gold2:#ffdf8e;
+    --panel:#241a12; --panel2:#31231a; --line:#6b5233; --good:#8fd98a; --bad:#ff9a8a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#120d09;color:var(--ink);
+    font-family:Georgia,'Times New Roman',serif;}
+  body{min-height:100vh;background:
+    radial-gradient(1200px 600px at 50% -10%,#3a2a1a 0%,#1c130c 55%,#0d0906 100%);}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    max-width:1180px;margin:0 auto;padding:14px 16px 6px;}
+  h1{font-size:clamp(22px,3.4vw,34px);margin:0;letter-spacing:.04em;color:var(--gold2);
+    text-shadow:0 2px 14px rgba(232,182,76,.35);}
+  h1 small{display:block;font-size:13px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase;margin-top:2px;}
+  .hud{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;
+    padding:7px 14px;font-size:15px;min-width:104px;text-align:center;}
+  .pill b{color:var(--gold2);font-variant-numeric:tabular-nums;}
+  .pill.danger b{color:var(--bad);}
+  button{font-family:inherit;cursor:pointer;}
+  .btn{background:linear-gradient(180deg,#4a3620,#332412);color:var(--ink);
+    border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:14px;}
+  .btn:hover{border-color:var(--gold);color:var(--gold2);}
+  .btn:focus-visible,.hot:focus-visible,.book:focus-visible,.key:focus-visible{
+    outline:3px solid var(--gold);outline-offset:2px;}
+  main{max-width:1180px;margin:0 auto;padding:8px 16px 20px;
+    display:grid;grid-template-columns:1fr 300px;gap:14px;}
+  @media (max-width:860px){main{grid-template-columns:1fr;}}
+  /* ---------- the room, one frame ---------- */
+  #room{position:relative;border:2px solid var(--line);border-radius:16px;overflow:hidden;
+    aspect-ratio:16/10;min-height:420px;
+    background:linear-gradient(180deg,#4b3826 0%,#3d2c1e 58%,#2a1d12 58.2%,#20150c 100%);
+    box-shadow:0 24px 60px rgba(0,0,0,.55), inset 0 0 120px rgba(0,0,0,.45);}
+  .wall{position:absolute;inset:0 0 41.8% 0;
+    background:
+      repeating-linear-gradient(90deg,rgba(0,0,0,.14) 0 2px,transparent 2px 92px),
+      linear-gradient(180deg,#54402a,#43311f);}
+  .floor{position:absolute;left:0;right:0;bottom:0;height:41.8%;
+    background:
+      repeating-linear-gradient(90deg,rgba(0,0,0,.35) 0 3px,transparent 3px 120px),
+      repeating-linear-gradient(0deg,rgba(255,220,160,.05) 0 2px,transparent 2px 44px),
+      linear-gradient(180deg,#4a3420,#2b1c10);}
+  .rug{position:absolute;left:30%;bottom:4%;width:42%;height:17%;border-radius:50%;
+    background:radial-gradient(ellipse at center,#7c2f2f 0 55%,#5d2222 56% 72%,#caa25a 73% 78%,#4a1b1b 79%);
+    opacity:.92;transform:perspective(300px) rotateX(38deg);}
+  .window{position:absolute;left:3.5%;top:6%;width:15%;height:42%;
+    border:6px solid #2c1e11;border-radius:90px 90px 8px 8px;overflow:hidden;
+    background:linear-gradient(180deg,#16263f,#274a6b 70%,#3d6b8f);}
+  .window:before,.window:after{content:"";position:absolute;background:#2c1e11;}
+  .window:before{left:calc(50% - 3px);top:0;bottom:0;width:6px;}
+  .window:after{top:46%;left:0;right:0;height:6px;}
+  .moon{position:absolute;right:16%;top:12%;width:34px;height:34px;border-radius:50%;
+    background:#f6ecd2;box-shadow:0 0 26px 8px rgba(246,236,210,.55);}
+  .star{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.85;}
+  /* clock */
+  #clock{position:absolute;left:22%;top:5%;width:15.5%;aspect-ratio:1;}
+  #clock .face{position:absolute;inset:0;border-radius:50%;
+    background:radial-gradient(circle at 50% 42%,#f7edd4,#e4d3ab 72%,#c9ae76);
+    border:8px solid #5d4125;box-shadow:0 10px 24px rgba(0,0,0,.5), inset 0 0 0 3px #8a6a3d;}
+  #clock .num{position:absolute;left:50%;top:50%;font-size:clamp(10px,1.5vw,17px);
+    color:#4a3418;font-weight:bold;transform-origin:0 0;}
+  .hand{position:absolute;left:calc(50% - 2px);bottom:50%;width:4px;border-radius:3px;
+    background:#33240f;transform-origin:50% 100%;}
+  #hourHand{height:27%;} #minHand{height:40%;width:3px;left:calc(50% - 1.5px);}
+  #clock .pin{position:absolute;left:calc(50% - 6px);top:calc(50% - 6px);width:12px;height:12px;
+    border-radius:50%;background:var(--gold);border:2px solid #7a5a22;}
+  #clockTime{position:absolute;left:50%;transform:translateX(-50%);bottom:-30px;white-space:nowrap;
+    background:rgba(20,13,7,.85);border:1px solid var(--line);border-radius:999px;
+    padding:3px 12px;font-size:13px;color:var(--gold2);}
+  /* painting with the carved order, hidden in plain sight */
+  #painting{position:absolute;left:41%;top:6%;width:17%;height:30%;
+    border:7px solid #6e5226;border-radius:4px;
+    background:linear-gradient(180deg,#2e4055,#1d2c3d 60%,#141f2b);
+    box-shadow:0 12px 26px rgba(0,0,0,.5);}
+  #painting .pt{position:absolute;inset:auto 0 6px 0;text-align:center;font-size:11px;
+    letter-spacing:.18em;color:#d8c493;text-transform:uppercase;}
+  #painting .order{position:absolute;inset:14% 2% 26% 2%;display:flex;align-items:center;
+    justify-content:space-evenly;font-size:clamp(15px,2.3vw,27px);color:var(--gold2);
+    text-shadow:0 0 12px rgba(232,182,76,.8);}
+  #painting .bellart{position:absolute;left:50%;top:4%;transform:translateX(-50%);
+    font-size:clamp(14px,2vw,22px);color:#caa25a;}
+  /* bookshelf + symbol lock */
+  #shelf{position:absolute;left:2.5%;bottom:16%;width:24%;height:46%;
+    background:linear-gradient(180deg,#4c351d,#38260f);border:4px solid #2a1c0d;border-radius:6px;
+    box-shadow:0 16px 30px rgba(0,0,0,.55);}
+  #shelf .row{display:flex;gap:4px;align-items:flex-end;padding:8px 10px 0;height:38%;}
+  #shelf .board{height:8px;background:#241708;margin:0 6px;border-radius:2px;}
+  .book{flex:1;border:none;border-radius:3px 3px 0 0;color:#fff8e6;
+    font-size:clamp(15px,2.4vw,26px);padding:0;display:flex;align-items:center;justify-content:center;
+    box-shadow:inset -4px 0 6px rgba(0,0,0,.35), inset 3px 0 4px rgba(255,255,255,.18);
+    transition:transform .18s;}
+  .book:hover{transform:translateY(-5px);}
+  .book.pressed{transform:translateY(-9px);filter:brightness(1.35);}
+  .filler{flex:1;border-radius:3px 3px 0 0;box-shadow:inset -4px 0 6px rgba(0,0,0,.4);}
+  #cabinet{margin:8px 10px;height:26%;border:3px solid #241708;border-radius:4px;
+    background:linear-gradient(180deg,#3d2a14,#2c1d0c);position:relative;
+    display:flex;align-items:center;justify-content:center;gap:8px;}
+  #cabinet .slot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);
+    background:#17100a;color:var(--gold2);display:flex;align-items:center;justify-content:center;font-size:13px;}
+  #cabinet.open{background:linear-gradient(180deg,#17100a,#241708);}
+  #cabinet .clabel{position:absolute;top:-11px;left:8px;background:#38260f;padding:0 6px;
+    font-size:10px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;}
+  /* desk + keypad drawer */
+  #desk{position:absolute;left:33%;bottom:13%;width:27%;height:30%;}
+  #desk .top{position:absolute;left:0;right:0;top:0;height:12%;
+    background:linear-gradient(180deg,#6b4a26,#503619);border-radius:6px;
+    box-shadow:0 8px 18px rgba(0,0,0,.5);}
+  #desk .body{position:absolute;left:4%;right:4%;top:12%;bottom:0;
+    background:linear-gradient(180deg,#4c351d,#33220f);border:3px solid #241708;border-radius:0 0 6px 6px;}
+  #drawer{position:absolute;left:12%;right:12%;top:16%;height:44%;
+    border:3px solid #1d1206;border-radius:5px;background:linear-gradient(180deg,#5a3f20,#422d13);
+    display:flex;align-items:center;justify-content:center;gap:10px;color:var(--ink);width:76%;}
+  #drawer .pad{display:grid;grid-template-columns:repeat(3,9px);gap:3px;}
+  #drawer .pad i{width:9px;height:9px;border-radius:2px;background:#e8d9b0;box-shadow:inset 0 -2px 2px rgba(0,0,0,.4);}
+  #drawer .dlabel{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);}
+  #drawer.open{background:linear-gradient(180deg,#17100a,#241708);}
+  .candle{position:absolute;right:8%;top:-46px;width:12px;height:34px;border-radius:3px;
+    background:linear-gradient(180deg,#f3e5c3,#d9c08d);}
+  .candle:before{content:"";position:absolute;left:50%;top:-15px;transform:translateX(-50%);
+    width:10px;height:16px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;
+    background:radial-gradient(circle at 50% 70%,#fff6d8,#ffb84d 55%,rgba(255,140,0,0) 78%);
+    animation:flick 1.6s ease-in-out infinite alternate;}
+  @keyframes flick{from{transform:translateX(-50%) scale(1) rotate(-2deg)}
+    to{transform:translateX(-52%) scale(1.12) rotate(2deg)}}
+  /* gears + crank */
+  #gears{position:absolute;left:62%;bottom:15%;width:13%;height:34%;}
+  .gear{position:absolute;border-radius:50%;border:7px dashed #8a6a3d;
+    background:radial-gradient(circle,#3a2a16 0 26%,#6e5226 27% 62%,#54401f 63%);}
+  .gear:after{content:"";position:absolute;inset:38%;border-radius:50%;background:#17100a;
+    border:3px solid var(--gold);}
+  #gear1{width:64%;aspect-ratio:1;left:0;top:0;}
+  #gear2{width:46%;aspect-ratio:1;right:0;top:34%;}
+  #gear3{width:38%;aspect-ratio:1;left:12%;bottom:0;}
+  .turning{animation:spin 5s linear infinite;}
+  .turning.rev{animation:spinr 3.6s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}} @keyframes spinr{to{transform:rotate(-360deg)}}
+  /* bell door + dial lock */
+  #door{position:absolute;right:2.5%;bottom:13%;width:17%;height:62%;
+    background:linear-gradient(180deg,#5a3f20,#3d2a14);border:6px solid #241708;
+    border-radius:90px 90px 8px 8px;box-shadow:0 18px 34px rgba(0,0,0,.6);}
+  #door:before{content:"";position:absolute;inset:10px;border:3px solid rgba(0,0,0,.35);
+    border-radius:80px 80px 6px 6px;}
+  #door .bell{position:absolute;left:50%;top:7%;transform:translateX(-50%);
+    font-size:clamp(26px,4vw,46px);filter:drop-shadow(0 6px 8px rgba(0,0,0,.6));}
+  #door .dials{position:absolute;left:50%;top:34%;transform:translateX(-50%);
+    display:flex;gap:6px;}
+  #door .dial{width:clamp(26px,3.4vw,40px);height:clamp(34px,4.4vw,52px);border-radius:8px;
+    background:linear-gradient(180deg,#17100a,#2c1d0c);border:2px solid var(--gold);
+    color:var(--gold2);font-size:clamp(18px,2.6vw,28px);display:flex;align-items:center;justify-content:center;
+    font-variant-numeric:tabular-nums;}
+  #door .knob{position:absolute;left:10%;top:56%;width:20px;height:20px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ffe9a8,var(--gold) 60%,#8a6420);}
+  #door .keyhole{position:absolute;left:calc(10% + 4px);top:calc(56% + 26px);width:12px;height:18px;
+    border-radius:6px 6px 4px 4px;background:#0d0906;border:2px solid #8a6a3d;}
+  #door .chain{position:absolute;left:-4%;right:-4%;top:53%;height:10px;border-radius:6px;
+    background:repeating-linear-gradient(90deg,#9a9a9a 0 12px,#555 12px 20px);
+    transform:rotate(-4deg);box-shadow:0 4px 8px rgba(0,0,0,.6);}
+  #door.unlocked .chain{display:none;}
+  #door .doorlabel{position:absolute;left:0;right:0;bottom:5%;text-align:center;font-size:11px;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--dim);}
+  /* hotspots */
+  .hot{position:absolute;background:transparent;border:2px dashed transparent;border-radius:12px;
+    color:transparent;font-size:0;z-index:5;}
+  .hot:hover,.hot:focus-visible{border-color:rgba(255,223,142,.85);background:rgba(255,223,142,.08);}
+  .hot .tag{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);
+    background:rgba(20,13,7,.92);border:1px solid var(--gold);color:var(--gold2);
+    font-size:12px;padding:3px 10px;border-radius:999px;white-space:nowrap;opacity:0;pointer-events:none;}
+  .hot:hover .tag,.hot:focus-visible .tag{opacity:1;}
+  .pulse{animation:pulse 1.8s ease-in-out infinite;border-color:rgba(255,223,142,.55)!important;}
+  @keyframes pulse{0%,100%{background:rgba(255,223,142,.03)}50%{background:rgba(255,223,142,.14)}}
+  #crankItem{position:absolute;left:47%;bottom:6.5%;font-size:clamp(22px,3.4vw,38px);
+    filter:drop-shadow(0 6px 6px rgba(0,0,0,.6));z-index:4;}
+  /* side panel */
+  aside{display:flex;flex-direction:column;gap:12px;}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+    border-radius:14px;padding:14px 16px;}
+  .card h2{margin:0 0 8px;font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);}
+  #objective{margin:0;padding-left:20px;line-height:1.55;font-size:15px;}
+  #objective li.done{color:var(--good);text-decoration:line-through;}
+  #objective li.now{color:var(--gold2);}
+  #log{min-height:86px;font-size:15px;line-height:1.55;}
+  #log .sys{color:var(--dim);font-style:italic;}
+  #inventory{display:flex;gap:8px;flex-wrap:wrap;min-height:56px;}
+  .item{background:#17100a;border:1px solid var(--line);border-radius:12px;padding:8px 10px;
+    text-align:center;font-size:12px;color:var(--dim);min-width:72px;}
+  .item .ic{font-size:26px;display:block;}
+  .item.sel{border-color:var(--gold);color:var(--gold2);box-shadow:0 0 0 2px rgba(232,182,76,.35);}
+  .empty{color:var(--dim);font-style:italic;font-size:14px;align-self:center;}
+  /* overlays / modals */
+  .overlay{position:fixed;inset:0;background:rgba(8,5,3,.78);display:flex;align-items:center;
+    justify-content:center;z-index:50;padding:16px;}
+  .overlay[hidden]{display:none;}
+  .sheet{background:linear-gradient(180deg,#34261a,#241a12);border:2px solid var(--line);
+    border-radius:18px;max-width:560px;width:100%;padding:26px 28px;text-align:center;
+    box-shadow:0 30px 80px rgba(0,0,0,.7);}
+  .sheet h2{margin:0 0 6px;color:var(--gold2);font-size:30px;letter-spacing:.03em;}
+  .sheet p{line-height:1.6;color:var(--ink);}
+  .sheet .rules{text-align:left;margin:14px auto;max-width:440px;line-height:1.7;font-size:15px;}
+  .big{background:linear-gradient(180deg,#e8b64c,#b9852e);color:#241708;border:none;border-radius:12px;
+    padding:13px 30px;font-size:18px;font-weight:bold;letter-spacing:.03em;}
+  .big:hover{filter:brightness(1.1);}
+  .ghost{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:12px;
+    padding:11px 20px;font-size:15px;margin-left:8px;}
+  #padDisplay{font-size:38px;letter-spacing:.45em;text-indent:.45em;background:#0d0906;
+    border:2px solid var(--line);border-radius:12px;padding:10px 0;margin:14px auto;max-width:300px;
+    color:var(--gold2);font-variant-numeric:tabular-nums;min-height:66px;}
+  .keys{display:grid;grid-template-columns:repeat(3,76px);gap:10px;justify-content:center;margin:6px 0 16px;}
+  .key{background:linear-gradient(180deg,#4a3620,#2c1d0c);border:1px solid var(--line);color:var(--ink);
+    border-radius:12px;padding:14px 0;font-size:22px;}
+  .key:hover{border-color:var(--gold);color:var(--gold2);}
+  .dialrow{display:flex;gap:18px;justify-content:center;margin:16px 0;}
+  .dialctl{display:flex;flex-direction:column;align-items:center;gap:8px;}
+  .dialctl .dv{width:64px;height:80px;border-radius:12px;background:#0d0906;border:2px solid var(--gold);
+    color:var(--gold2);font-size:44px;display:flex;align-items:center;justify-content:center;}
+  .dialctl button{width:64px;padding:6px 0;font-size:18px;}
+  .shake{animation:shake .4s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+    background:#17100a;border:1px solid var(--gold);color:var(--gold2);border-radius:999px;
+    padding:10px 22px;font-size:15px;opacity:0;pointer-events:none;transition:.3s;z-index:60;}
+  #toast.show{opacity:1;transform:translateX(-50%);}
+  footer{max-width:1180px;margin:0 auto;padding:0 16px 22px;color:var(--dim);font-size:13px;
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>The Ninth Bell<small>an escape room in one room</small></h1>
+  <div class="hud">
+    <div class="pill" id="timerPill">🔔 <b id="timer">10:00</b></div>
+    <div class="pill">Score <b id="score">1000</b></div>
+    <button class="btn" id="hintBtn" type="button">💡 Hint</button>
+    <button class="btn" id="pauseBtn" type="button">⏸ Pause</button>
+    <button class="btn" id="muteBtn" type="button">🔊 Sound</button>
+  </div>
+</header>
+
+<main>
+  <section id="room" aria-label="The clock tower room">
+    <div class="wall"></div><div class="floor"></div><div class="rug"></div>
+    <div class="window"><div class="moon"></div></div>
+
+    <div id="clock" aria-hidden="true">
+      <div class="face" id="clockFace"></div>
+      <div class="hand" id="hourHand"></div><div class="hand" id="minHand"></div>
+      <div class="pin"></div><div id="clockTime">stopped at --:--</div>
+    </div>
+
+    <div id="painting" aria-hidden="true">
+      <div class="bellart">🔔</div>
+      <div class="order" id="paintOrder"></div>
+      <div class="pt">the keeper's order</div>
+    </div>
+
+    <div id="shelf">
+      <div class="row" id="bookRow"></div>
+      <div class="board"></div>
+      <div id="cabinet"><span class="clabel">symbol cabinet</span></div>
+    </div>
+
+    <div id="desk">
+      <div class="top"></div><div class="candle"></div>
+      <div class="body">
+        <button id="drawer" type="button" aria-label="Locked desk drawer with a keypad">
+          <span class="pad" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="dlabel" id="drawerLabel">keypad drawer</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="gears" aria-hidden="true">
+      <div class="gear" id="gear1"></div><div class="gear" id="gear2"></div><div class="gear" id="gear3"></div>
+    </div>
+    <div id="crankItem" aria-hidden="true">🕹️</div>
+
+    <div id="door" aria-hidden="true">
+      <div class="bell">🔔</div>
+      <div class="dials"><div class="dial" id="doorDial0">0</div><div class="dial" id="doorDial1">0</div><div class="dial" id="doorDial2">0</div></div>
+      <div class="chain"></div><div class="knob"></div><div class="keyhole"></div>
+      <div class="doorlabel">bell door</div>
+    </div>
+
+    <button class="hot" id="hotClock" type="button" style="left:21%;top:4%;width:17%;height:34%">
+      <span class="tag">Stopped clock</span>Stopped clock</button>
+    <button class="hot" id="hotPainting" type="button" style="left:40%;top:5%;width:19%;height:32%">
+      <span class="tag">Painting</span>Painting</button>
+    <button class="hot" id="hotCrank" type="button" style="left:44%;bottom:3%;width:10%;height:13%">
+      <span class="tag">Crank handle</span>Crank handle</button>
+    <button class="hot" id="hotGears" type="button" style="left:61%;bottom:13%;width:15%;height:38%">
+      <span class="tag">Gear mechanism</span>Gear mechanism</button>
+    <button class="hot" id="hotDoor" type="button" style="right:1.5%;bottom:11%;width:19%;height:66%">
+      <span class="tag">Bell door</span>Bell door</button>
+  </section>
+
+  <aside>
+    <div class="card"><h2>Escape plan</h2><ol id="objective"></ol></div>
+    <div class="card"><h2>What you notice</h2><div id="log" aria-live="polite"></div></div>
+    <div class="card"><h2>Inventory</h2><div id="inventory"></div></div>
+  </aside>
+</main>
+<footer><span>Click the room to search it. Everything you need is in plain sight.</span>
+<span>Keyboard: Tab to explore · Enter to use · Esc closes a lock</span></footer>
+
+<div class="overlay" id="startOverlay">
+  <div class="sheet">
+    <div style="font-size:52px">🔔</div>
+    <h2>The Ninth Bell</h2>
+    <p>You wake locked in the old clock tower. When the ninth bell rings in
+       <b>10 minutes</b>, the keeper seals the tower for the night — with you inside.</p>
+    <div class="rules">
+      🔍 <b>Search</b> the one room: clock, painting, books, desk, gears, door.<br>
+      🔐 <b>Open three locks</b>: a symbol cabinet, a keypad drawer, a dial door.<br>
+      🎒 <b>Collect and use</b> what you find. Clues hide in plain sight.<br>
+      💡 Hints are tiered — each one costs score, never progress.
+    </div>
+    <button class="big" id="startBtn" type="button">Start escaping</button>
+  </div>
+</div>
+
+<div class="overlay" id="padOverlay" hidden>
+  <div class="sheet" role="dialog" aria-label="Keypad drawer">
+    <h2 style="font-size:24px">🔢 Keypad drawer</h2>
+    <p id="padClue">Four digits. Something in this room remembers them.</p>
+    <div id="padDisplay">____</div>
+    <div class="keys" id="padKeys"></div>
+    <button class="big" id="padEnter" type="button">Unlock</button>
+    <button class="ghost" data-close type="button">Step back</button>
+  </div>
+</div>
+
+<div class="overlay" id="dialOverlay" hidden>
+  <div class="sheet" role="dialog" aria-label="Bell door dial lock">
+    <h2 style="font-size:24px">🔔 The bell door dial</h2>
+    <p id="dialClue">Three wheels, a chain, and a keyhole. The door wants all three satisfied.</p>
+    <div class="dialrow" id="dialRow"></div>
+    <button class="big" id="dialEnter" type="button">Try the door</button>
+    <button class="ghost" data-close type="button">Step back</button>
+  </div>
+</div>
+
+<div class="overlay" id="endOverlay" hidden>
+  <div class="sheet">
+    <div style="font-size:52px" id="endIcon">🌅</div>
+    <h2 id="endTitle">You escaped</h2>
+    <p id="endText"></p>
+    <p id="endStats" style="color:var(--gold2)"></p>
+    <button class="big" id="againBtn" type="button">Play again — new clues</button>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SYMBOLS = [
+  {s:'☾', name:'moon',  c:'#3d5a80'},
+  {s:'★', name:'star',  c:'#b9852e'},
+  {s:'♞', name:'knight',c:'#6d3b5e'},
+  {s:'⚓', name:'anchor',c:'#2f6f5e'},
+];
+const FILLERS = ['#7c2f2f','#54401f','#33523f','#4a3a63','#71563a','#5d2222','#2e4055'];
+
+let S = null;           // game state, rebuilt every run so clues change
+let timerId = null, audio = null, muted = false;
+
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function pad2(n){ return String(n).padStart(2,'0'); }
+
+function newGame(){
+  const hour = 1 + Math.floor(Math.random()*12);
+  const minute = [7,13,19,23,29,31,37,41,43,47,53,59][Math.floor(Math.random()*12)];
+  const hhmm = pad2(hour) + pad2(minute);
+  S = {
+    started:false, paused:false, over:false,
+    secondsLeft:600, hints:0, mistakes:0, hintTier:{},
+    hour, minute, hhmm,
+    padCode: hhmm.split('').reverse().join(''),          // stopped time, read backwards
+    order: shuffle(SYMBOLS),                              // painting order
+    bookSeq: [], cabinetOpen:false,
+    drawerOpen:false, gearsTurned:false, doorOpen:false,
+    inventory:[], selected:null,
+    dial:[0,0,0],
+    dialCode:[9, SYMBOLS.length+3, 7],                    // ninth bell · seventh gear-tooth… see note
+  };
+  S.dialCode = [9, 3, 7];
+  renderAll();
+  log('The door clicks shut behind you. Somewhere above, a great bell waits for its ninth strike.', true);
+}
+
+function score(){
+  if(!S) return 1000;
+  const timeBonus = S.over && S.doorOpen ? Math.round(S.secondsLeft/6) : 0;
+  return Math.max(50, 700 + timeBonus - S.hints*40 - S.mistakes*25
+    + (S.cabinetOpen?100:0) + (S.drawerOpen?100:0) + (S.gearsTurned?50:0));
+}
+
+/* ---------- rendering ---------- */
+function renderAll(){
+  renderClock(); renderPainting(); renderBooks(); renderCabinet();
+  renderObjectives(); renderInventory(); renderHud(); renderDoor();
+  $('crankItem').style.display = has('crank') || S.gearsTurned ? 'none' : 'block';
+  $('drawer').classList.toggle('open', S.drawerOpen);
+  $('drawerLabel').textContent = S.drawerOpen ? 'drawer open' : 'keypad drawer';
+  ['gear1','gear2','gear3'].forEach((g,i)=>{
+    $(g).classList.toggle('turning', S.gearsTurned);
+    $(g).classList.toggle('rev', S.gearsTurned && i===1);
+  });
+}
+function renderHud(){
+  const m = Math.floor(S.secondsLeft/60), s = S.secondsLeft%60;
+  $('timer').textContent = m + ':' + pad2(s);
+  $('timerPill').classList.toggle('danger', S.secondsLeft <= 60 && !S.over);
+  $('score').textContent = score();
+  $('pauseBtn').textContent = S.paused ? '▶ Resume' : '⏸ Pause';
+}
+function renderClock(){
+  const face = $('clockFace'); face.innerHTML = '';
+  for(let n=1;n<=12;n++){
+    const a = (n/12)*Math.PI*2 - Math.PI/2;
+    const el = document.createElement('span');
+    el.className='num'; el.textContent=n;
+    el.style.left = (50 + Math.cos(a)*38) + '%';
+    el.style.top  = (50 + Math.sin(a)*38) + '%';
+    el.style.transform = 'translate(-50%,-50%)';
+    face.appendChild(el);
+  }
+  $('hourHand').style.transform = `rotate(${(S.hour%12)*30 + S.minute*0.5}deg)`;
+  $('minHand').style.transform  = `rotate(${S.minute*6}deg)`;
+  $('clockTime').textContent = `stopped at ${S.hour}:${pad2(S.minute)}`;
+}
+function renderPainting(){
+  $('paintOrder').innerHTML = S.order.map(o=>`<span title="${o.name}">${o.s}</span>`).join('<span style="font-size:.55em;color:#caa25a">›</span>');
+}
+function renderBooks(){
+  const row = $('bookRow'); row.innerHTML='';
+  const layout = shuffle([...SYMBOLS.map((o,i)=>({sym:o,real:true})), ...FILLERS.slice(0,3).map(c=>({c}))]);
+  layout.forEach((b,i)=>{
+    const h = 78 + ((i*13)%22);
+    if(b.real){
+      const btn=document.createElement('button');
+      btn.type='button'; btn.className='book'; btn.textContent=b.sym.s;
+      btn.style.background=`linear-gradient(180deg,${b.sym.c},#1d1409)`;
+      btn.style.height=h+'%';
+      btn.setAttribute('aria-label', b.sym.name+' book');
+      btn.onclick=()=>pressBook(b.sym, btn);
+      row.appendChild(btn);
+    } else {
+      const d=document.createElement('div');
+      d.className='filler'; d.style.height=h+'%';
+      d.style.background=`linear-gradient(180deg,${b.c},#1d1409)`;
+      row.appendChild(d);
+    }
+  });
+}
+function renderCabinet(){
+  const cab=$('cabinet');
+  cab.querySelectorAll('.slot').forEach(e=>e.remove());
+  cab.classList.toggle('open', S.cabinetOpen);
+  for(let i=0;i<4;i++){
+    const slot=document.createElement('span'); slot.className='slot';
+    slot.textContent = S.cabinetOpen ? '✓' : (S.bookSeq[i] ? S.bookSeq[i].s : '·');
+    cab.appendChild(slot);
+  }
+}
+const OBJECTIVES = [
+  ['Open the symbol cabinet', s=>s.cabinetOpen],
+  ['Crack the keypad drawer', s=>s.drawerOpen],
+  ['Wake the gear mechanism', s=>s.gearsTurned],
+  ['Unlock the bell door and escape', s=>s.doorOpen],
+];
+function renderObjectives(){
+  const ol=$('objective'); ol.innerHTML='';
+  let nowMarked=false;
+  OBJECTIVES.forEach(([label,done])=>{
+    const li=document.createElement('li'); li.textContent=label;
+    if(done(S)) li.className='done';
+    else if(!nowMarked){ li.className='now'; nowMarked=true; }
+    ol.appendChild(li);
+  });
+}
+function has(id){ return S.inventory.some(i=>i.id===id); }
+function give(id, icon, name){
+  if(has(id)) return;
+  S.inventory.push({id,icon,name}); renderInventory(); toast(`${icon} Got: ${name}`); chime(880);
+}
+function renderInventory(){
+  const box=$('inventory'); box.innerHTML='';
+  if(!S.inventory.length){ box.innerHTML='<span class="empty">Empty pockets. Search the room.</span>'; return; }
+  S.inventory.forEach(item=>{
+    const b=document.createElement('button'); b.type='button';
+    b.className='item'+(S.selected===item.id?' sel':'');
+    b.innerHTML=`<span class="ic">${item.icon}</span>${item.name}`;
+    b.onclick=()=>{ S.selected = S.selected===item.id ? null : item.id;
+      log(S.selected ? `You hold the ${item.name.toLowerCase()} ready. Now use it somewhere.` : 'You put it away.');
+      renderInventory(); };
+    box.appendChild(b);
+  });
+}
+function renderDoor(){
+  S.dial.forEach((v,i)=>{ $('doorDial'+i).textContent=v; });
+  $('door').classList.toggle('unlocked', S.doorOpen);
+}
+function log(msg, sys){
+  $('log').innerHTML = sys ? `<span class="sys">${msg}</span>` : msg;
+}
+let toastId=null;
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastId); toastId=setTimeout(()=>t.classList.remove('show'),2600);
+}
+
+/* ---------- sound (WebAudio, no assets) ---------- */
+function tone(freq, dur, type='sine', gain=0.08){
+  if(muted) return;
+  try{
+    audio = audio || new (window.AudioContext||window.webkitAudioContext)();
+    const o=audio.createOscillator(), g=audio.createGain();
+    o.type=type; o.frequency.value=freq;
+    g.gain.setValueAtTime(gain, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime+dur);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime+dur);
+  }catch(e){/* sound is optional */}
+}
+function chime(f){ tone(f,0.35,'sine',0.07); setTimeout(()=>tone(f*1.5,0.4,'sine',0.05),90); }
+function clunk(){ tone(90,0.25,'triangle',0.14); }
+function bell(){ [392,587,784].forEach((f,i)=>setTimeout(()=>tone(f,1.6,'sine',0.1),i*160)); }
+
+/* ---------- puzzle actions ---------- */
+function pressBook(sym, btn){
+  if(!S.started || S.over || S.paused) return;
+  if(S.cabinetOpen){ log('The cabinet hangs open. The books have done their work.'); return; }
+  btn.classList.add('pressed'); setTimeout(()=>btn.classList.remove('pressed'),450);
+  tone(300 + SYMBOLS.indexOf(sym)*90, 0.18, 'triangle', 0.06);
+  S.bookSeq.push(sym); renderCabinet();
+  const want = S.order[S.bookSeq.length-1];
+  if(sym !== want){
+    S.mistakes++; S.bookSeq=[]; renderCabinet(); renderHud(); clunk();
+    log(`The ${sym.name} book thuds back. Wrong order — the cabinet resets. The painting remembers the true order.`);
+    return;
+  }
+  if(S.bookSeq.length === 4){
+    S.cabinetOpen = true; renderAll(); chime(660);
+    log('Four soft clicks, then the symbol cabinet swings open. Inside: a <b>brass key</b> and the keeper\'s note.');
+    give('brassKey','🗝️','Brass key');
+    give('note','📜','Keeper\'s note');
+    setTimeout(()=>log('The note reads: <i>“Drawer keeps the stopped time, read backwards. Brass opens the gear cover; iron opens my door. Door wants the ninth bell, the third gear, the seventh tooth — once the gears turn.”</i>'), 1400);
+  } else {
+    log(`The ${sym.name} book slides in with a click. ${4-S.bookSeq.length} to go.`);
+  }
+}
+
+let padEntry='';
+function openPad(){
+  if(S.drawerOpen){ log('The drawer stands open, empty but for dust and a smell of cedar.'); return; }
+  padEntry=''; drawPad();
+  $('padClue').textContent = has('note')
+    ? 'The keeper\'s note: “Drawer keeps the stopped time, read backwards.”'
+    : 'Four digits. Something in this room remembers them.';
+  $('padOverlay').hidden=false;
+}
+function drawPad(){ $('padDisplay').textContent = (padEntry+'____').slice(0,4); }
+function padKey(k){
+  if(k==='⌫') padEntry=padEntry.slice(0,-1);
+  else if(padEntry.length<4) padEntry+=k;
+  tone(520+Number(k||0)*30,0.08,'square',0.03); drawPad();
+}
+function tryPad(){
+  if(padEntry === S.padCode){
+    S.drawerOpen=true; $('padOverlay').hidden=true; renderAll(); chime(740);
+    log('The keypad chirps green. In the drawer, wrapped in cloth: an <b>iron key</b> — and a spare candle stub.');
+    give('ironKey','🔑','Iron key');
+  } else {
+    S.mistakes++; renderHud(); clunk();
+    const sheet=$('padOverlay .sheet')||$('padDisplay');
+    $('padDisplay').classList.add('shake');
+    setTimeout(()=>$('padDisplay').classList.remove('shake'),450);
+    log('A flat buzz. Wrong code. The clock and the note know the truth between them.');
+    padEntry=''; drawPad();
+  }
+}
+
+function openDial(){
+  if(S.doorOpen) return;
+  drawDial();
+  $('dialClue').textContent = has('note')
+    ? 'The note: “Door wants the ninth bell, the third gear, the seventh tooth — and the iron key, once the gears turn.”'
+    : 'Three wheels, a chain, and a keyhole. The door wants all three satisfied.';
+  $('dialOverlay').hidden=false;
+}
+function drawDial(){
+  const row=$('dialRow'); row.innerHTML='';
+  S.dial.forEach((v,i)=>{
+    const ctl=document.createElement('div'); ctl.className='dialctl';
+    const up=document.createElement('button'); up.className='btn'; up.textContent='▲';
+    up.setAttribute('aria-label','dial '+(i+1)+' up');
+    up.onclick=()=>{ S.dial[i]=(S.dial[i]+1)%10; tone(440+i*80,0.08,'triangle',0.05); drawDial(); renderDoor(); };
+    const dv=document.createElement('div'); dv.className='dv'; dv.textContent=v;
+    const dn=document.createElement('button'); dn.className='btn'; dn.textContent='▼';
+    dn.setAttribute('aria-label','dial '+(i+1)+' down');
+    dn.onclick=()=>{ S.dial[i]=(S.dial[i]+9)%10; tone(380+i*80,0.08,'triangle',0.05); drawDial(); renderDoor(); };
+    ctl.append(up,dv,dn); row.appendChild(ctl);
+  });
+}
+function tryDoor(){
+  const dialOk = S.dial.every((v,i)=>v===S.dialCode[i]);
+  if(!dialOk){
+    S.mistakes++; renderHud(); clunk();
+    log('The wheels grind and refuse. The combination is wrong — the keeper\'s note spells it out.');
+    return;
+  }
+  if(!S.gearsTurned){
+    log('The dial clicks true, but the chain holds fast. The gears must turn to draw it back. Something in the room fits that mechanism…');
+    return;
+  }
+  if(!has('ironKey')){
+    log('The dial clicks true and the chain slackens — but the keyhole still wants the iron key from the drawer.');
+    return;
+  }
+  S.doorOpen=true; $('dialOverlay').hidden=true; renderAll(); bell();
+  endGame(true);
+}
+
+/* ---------- hotspots ---------- */
+function guard(){ return S.started && !S.over && !S.paused; }
+$('hotClock').onclick=()=>{ if(!guard())return; tone(1200,0.06,'sine',0.03);
+  log(`The tower clock stopped at <b>${S.hour}:${pad2(S.minute)}</b> and never ticked again. Four digits, frozen in plain sight.`); };
+$('hotPainting').onclick=()=>{ if(!guard())return;
+  log('A gilt painting of the bell, and beneath it four symbols in a row: ' +
+      S.order.map(o=>`<b>${o.s} ${o.name}</b>`).join(' › ') +
+      '. “The keeper\'s order,” the plaque says.'); };
+$('hotCrank').onclick=()=>{ if(!guard())return;
+  if(has('crank')||S.gearsTurned){ log('Only a pale ring in the dust where the crank lay.'); return; }
+  give('crank','🕹️','Crank handle'); renderAll();
+  log('Under the rug\'s edge: a heavy <b>crank handle</b>, still greased. It must fit something.'); };
+$('hotGears').onclick=()=>{ if(!guard())return;
+  if(S.gearsTurned){ log('The gears turn slow and sure, drawing the door chain back link by link.'); return; }
+  if(!has('brassKey')){
+    log('The square socket is capped by a brass cover with a small keyhole. The crank alone will not do — find the brass key first.');
+    return;
+  }
+  if(S.selected==='crank' || has('crank')){
+    S.gearsTurned=true; S.selected=null;
+    S.inventory=S.inventory.filter(i=>i.id!=='crank');
+    renderAll(); clunk(); setTimeout(()=>chime(520),250);
+    log('The crank seats with a clunk. You heave — gears groan awake, and across the room the bell door\'s chain begins to slacken.');
+  } else {
+    log('A gear mechanism with an empty square socket. It wants a handle of some kind.');
+  } };
+$('hotDoor').onclick=()=>{ if(!guard())return; openDial(); };
+$('drawer').onclick=()=>{ if(!guard())return; openPad(); };
+$('padEnter').onclick=tryPad;
+$('dialEnter').onclick=tryDoor;
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{
+  $('padOverlay').hidden=true; $('dialOverlay').hidden=true; });
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ $('padOverlay').hidden=true; $('dialOverlay').hidden=true; }
+  if(!$('padOverlay').hidden && /^[0-9]$/.test(e.key)) padKey(e.key);
+  if(!$('padOverlay').hidden && e.key==='Backspace') padKey('⌫');
+  if(!$('padOverlay').hidden && e.key==='Enter') tryPad();
+});
+(function buildPad(){
+  const box=$('padKeys');
+  ['1','2','3','4','5','6','7','8','9','⌫','0','C'].forEach(k=>{
+    const b=document.createElement('button'); b.type='button'; b.className='key'; b.textContent=k;
+    b.onclick=()=>{ if(k==='C'){padEntry='';drawPad();} else padKey(k); };
+    box.appendChild(b);
+  });
+  const win=$('room').querySelector('.window');
+  for(let i=0;i<14;i++){ const st=document.createElement('span'); st.className='star';
+    st.style.left=(Math.random()*92)+'%'; st.style.top=(Math.random()*88)+'%'; win.appendChild(st); }
+})();
+
+/* ---------- hints, tiered ---------- */
+function currentStage(){
+  if(!S.cabinetOpen) return 'cabinet';
+  if(!S.drawerOpen) return 'drawer';
+  if(!S.gearsTurned) return 'gears';
+  return 'door';
+}
+const HINTS = {
+  cabinet:[
+    'The books with symbols are not decoration. Something on the wall shows an order.',
+    'Read the painting left to right, then press the symbol books in that exact order.',
+    ()=>'Press: ' + S.order.map(o=>o.s+' '+o.name).join(' › ') + '.'],
+  drawer:[
+    'Four digits, and the room is full of numbers. One of them froze.',
+    'The keeper\'s note says the drawer keeps the stopped time, read backwards.',
+    ()=>'The clock stopped at '+S.hour+':'+pad2(S.minute)+', so enter '+S.padCode+'.'],
+  gears:[
+    'The gear socket is square and capped in brass. Search low — rugs hide things.',
+    'Brass key opens the gear cover; the crank by the rug turns the mechanism.',
+    'Hold the brass key, click the crank on the floor, then click the gears right of the desk.'],
+  door:[
+    'The door wants three things: a combination, a slack chain, and a key.',
+    'The note: ninth bell, third gear, seventh tooth. Gears turning, iron key in hand.',
+    'Set the dial to 9-3-7, make sure the gears turn and you hold the iron key, then try the door.'],
+};
+$('hintBtn').onclick=()=>{
+  if(!guard()) return;
+  const stage=currentStage();
+  const tier=Math.min(S.hintTier[stage]||0,2);
+  S.hintTier[stage]=tier+1; S.hints++; renderHud(); tone(990,0.15,'sine',0.05);
+  const h=HINTS[stage][tier];
+  log('💡 '+(typeof h==='function'?h():h));
+};
+
+/* ---------- timer & endings ---------- */
+function tick(){
+  if(!S.started || S.paused || S.over) return;
+  S.secondsLeft--; renderHud();
+  if(S.secondsLeft===60){ bell(); log('One minute. Above you, the great bell swings toward its ninth strike…'); }
+  if(S.secondsLeft<=0) endGame(false);
+}
+function endGame(won){
+  S.over=true; clearInterval(timerId); renderHud(); renderObjectives();
+  const used=600-S.secondsLeft;
+  if(won){
+    $('endIcon').textContent='🌅';
+    $('endTitle').textContent='You escaped before the ninth bell';
+    $('endText').textContent='The bell door swings wide on cold dawn air. Behind you the gears slow, the candle gutters, and the tower keeps its secrets for another night.';
+  } else {
+    $('endIcon').textContent='🔔';
+    $('endTitle').textContent='The ninth bell rings';
+    $('endText').textContent='Nine slow strikes roll through the tower and the keeper seals the door. But you remember every clue — the next attempt starts wiser, with fresh numbers.';
+  }
+  $('endStats').textContent =
+    `Time ${Math.floor(used/60)}:${pad2(used%60)} · Hints ${S.hints} · Mistakes ${S.mistakes} · Score ${score()}`;
+  $('endOverlay').hidden=false;
+}
+$('startBtn').onclick=()=>{
+  $('startOverlay').hidden=true; S.started=true;
+  clearInterval(timerId); timerId=setInterval(tick,1000); renderHud(); bell();
+  log('Ten minutes to the ninth bell. Search the room — start with what hangs on the wall.');
+};
+$('againBtn').onclick=()=>{
+  $('endOverlay').hidden=true; newGame(); S.started=true;
+  clearInterval(timerId); timerId=setInterval(tick,1000); renderHud();
+  log('A new night, new clues. The clock has stopped at a different time…');
+};
+$('pauseBtn').onclick=()=>{ if(!S.started||S.over)return; S.paused=!S.paused; renderHud();
+  log(S.paused?'You hold your breath. Even the bell waits.':'The tower breathes again.'); };
+$('muteBtn').onclick=()=>{ muted=!muted; $('muteBtn').textContent=muted?'🔇 Muted':'🔊 Sound'; };
+
+newGame();
+</script>
+</body>
+</html>
